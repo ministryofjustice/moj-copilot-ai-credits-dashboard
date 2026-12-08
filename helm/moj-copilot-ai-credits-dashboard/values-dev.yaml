@@ -1,6 +1,12 @@
 app:
   ingress:
     primaryHost: "moj-copilot-ai-credits-dashboard-dev.cloud-platform.service.justice.gov.uk"
+    # Detection only. Switch ruleEngine to "On" after the dev logs have been reviewed.
+    className: modsec-non-prod
+    modsecurity:
+      enabled: true
+      ruleEngine: DetectionOnly
+      githubTeam: cloud-optimisation-and-accountability
 
   deployment:
     replicaCount: 2
