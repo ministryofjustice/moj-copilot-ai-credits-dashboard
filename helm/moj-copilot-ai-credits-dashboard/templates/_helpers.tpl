@@ -6,6 +6,22 @@ Expand the name of the chart.
 {{- end }}
 
 {{/*
+ModSecurity annotations. Empty when app.ingress.modsecurity.enabled is false,
+so dev can log on modsec-non-prod while prod stays on the default ingress.
+*/}}
+{{- define "application.ingress.modsecurityAnnotations" -}}
+{{- if .Values.app.ingress.modsecurity.enabled }}
+nginx.ingress.kubernetes.io/enable-modsecurity: "true"
+nginx.ingress.kubernetes.io/modsecurity-snippet: |
+  {{- if eq .Values.app.ingress.modsecurity.ruleEngine "DetectionOnly" }}
+  SecAuditEngine On
+  {{- end }}
+  SecRuleEngine {{ .Values.app.ingress.modsecurity.ruleEngine }}
+  SecDefaultAction "phase:2,pass,log,tag:github_team={{ required "app.ingress.modsecurity.githubTeam is required when ModSecurity is enabled" .Values.app.ingress.modsecurity.githubTeam }},tag:app={{ include "application.name" . }}"
+{{- end }}
+{{- end }}
+
+{{/*
 Create a default fully qualified app name.
 We truncate at 63 chars because some Kubernetes name fields are limited to this (by the DNS naming spec).
 If release name contains chart name it will be used as a full name.
