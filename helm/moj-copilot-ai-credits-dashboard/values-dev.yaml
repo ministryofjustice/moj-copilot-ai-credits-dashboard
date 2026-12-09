@@ -1,11 +1,11 @@
 app:
   ingress:
     primaryHost: "moj-copilot-ai-credits-dashboard-dev.cloud-platform.service.justice.gov.uk"
-    # Detection only. Switch ruleEngine to "On" after the dev logs have been reviewed.
+    # Blocks requests that exceed the anomaly score. "On" is quoted because YAML reads it as a boolean.
     className: modsec-non-prod
     modsecurity:
       enabled: true
-      ruleEngine: DetectionOnly
+      ruleEngine: "On"
       githubTeam: cloud-optimisation-and-accountability
 
   deployment:
