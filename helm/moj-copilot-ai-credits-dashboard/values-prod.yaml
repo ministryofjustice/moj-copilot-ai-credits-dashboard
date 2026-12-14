@@ -3,11 +3,11 @@ app:
     primaryHost: "check-my-copilot-ai-credits-usage.service.justice.gov.uk"
     redirectHosts:
       - "moj-copilot-ai-credits-dashboard-prod.cloud-platform.service.justice.gov.uk"
-    # Detection only on the production ModSecurity ingress. Switch ruleEngine to "On" after the logs have been reviewed.
+    # Blocks requests that exceed the anomaly score. "On" is quoted because YAML reads it as a boolean.
     className: modsec
     modsecurity:
       enabled: true
-      ruleEngine: DetectionOnly
+      ruleEngine: "On"
       githubTeam: cloud-optimisation-and-accountability
 
   deployment:
