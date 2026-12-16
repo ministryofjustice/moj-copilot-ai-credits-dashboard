@@ -197,6 +197,7 @@ class CountingOrgSource(ReportsSource):
 
     def __init__(self):
         self.month_calls = 0
+        self.seat_calls = 0
         self.user_calls = []
         self.activity_calls = []
 
@@ -210,6 +211,10 @@ class CountingOrgSource(ReportsSource):
         self.month_calls += 1
         return ["2026-08"]
 
+    def org_telemetry_seats_by_month(self):
+        self.seat_calls += 1
+        return {"2026-08": 591}
+
     def org_telemetry_user_rows(self, start_day, end_day):
         self.user_calls.append((start_day, end_day))
         return [{"day": start_day}]
@@ -222,6 +227,7 @@ class CountingOrgSource(ReportsSource):
 def test_default_source_reports_no_org_telemetry():
     inner = CountingSource()
     assert not inner.org_telemetry_months()
+    assert not inner.org_telemetry_seats_by_month()
     assert not inner.org_telemetry_user_rows("2026-08-01", "2026-08-31")
     assert not inner.org_telemetry_activity_rows("2026-08-01", "2026-08-31")
 
@@ -253,3 +259,11 @@ def test_org_rows_not_shared_between_months():
     src.org_telemetry_activity_rows("2026-08-01", "2026-08-31")
     src.org_telemetry_activity_rows("2026-07-01", "2026-07-31")
     assert len(inner.activity_calls) == 2
+
+
+def test_org_seats_by_month_cached_within_ttl():
+    inner = CountingOrgSource()
+    src = _caching(inner)
+    assert src.org_telemetry_seats_by_month() == {"2026-08": 591}
+    src.org_telemetry_seats_by_month()
+    assert inner.seat_calls == 1

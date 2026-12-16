@@ -228,6 +228,16 @@ class DbReportsSource(ReportsSource):  # pylint: disable=too-many-instance-attri
         sql = f"SELECT DISTINCT day FROM {self.telemetry_user_table}"
         return sorted({r["day"][:7] for r in self._run_query(sql) if r.get("day")})
 
+    def org_telemetry_seats_by_month(self) -> dict[str, int]:
+        if not self.telemetry_available():
+            return {}
+        # Counted in Athena so only one row per month comes back. The cast
+        # makes this work whether the table types `day` as a string or a date.
+        month = "substr(CAST(day AS varchar), 1, 7)"
+        sql = (f"SELECT {month} AS month, COUNT(DISTINCT user_login) AS seats "
+               f"FROM {self.telemetry_user_table} GROUP BY {month}")
+        return {r["month"]: int(r["seats"]) for r in self._run_query(sql)}
+
     def org_telemetry_user_rows(self, start_day: str,
                                 end_day: str) -> list[dict]:
         if not self.telemetry_available():

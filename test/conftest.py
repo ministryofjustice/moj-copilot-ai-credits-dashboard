@@ -33,9 +33,13 @@ def _reset_reports_source():
 
 
 class _FakeSource(ReportsSource):
-    def __init__(self, user_rows=None, model_rows=None):
+    def __init__(self, user_rows=None, model_rows=None, seats_by_month=None):
         self._user_rows = list(user_rows or [])
         self._model_rows = list(model_rows or [])
+        self._seats_by_month = dict(seats_by_month or {})
+
+    def org_telemetry_seats_by_month(self):
+        return self._seats_by_month
 
     def model_rows(self):
         return self._model_rows
@@ -46,7 +50,8 @@ class _FakeSource(ReportsSource):
 
 @pytest.fixture
 def fake_source():
-    """Return a factory: (user_rows, model_rows=...) -> ReportsSource."""
+    """Return a factory: (user_rows, model_rows=..., seats_by_month=...)
+    -> ReportsSource."""
     return _FakeSource
 
 

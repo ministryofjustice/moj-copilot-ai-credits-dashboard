@@ -407,6 +407,18 @@ def test_org_reads_are_empty_when_telemetry_is_not_configured(monkeypatch):
     client = FakeAthenaClient()
     source = DbReportsSource(client=client, sleep=lambda _s: None)
     assert not source.org_telemetry_months()
+    assert not source.org_telemetry_seats_by_month()
     assert not source.org_telemetry_user_rows("2026-08-01", "2026-08-31")
     assert not source.org_telemetry_activity_rows("2026-08-01", "2026-08-31")
     assert not client.queries
+
+
+def test_org_seats_by_month_counts_distinct_logins_in_one_query(monkeypatch):
+    client = FakeAthenaClient(_result_set(
+        ["month", "seats"], [["2026-09", "632"], ["2026-08", "591"]]))
+    source = _telemetry_source(monkeypatch, client)
+    assert source.org_telemetry_seats_by_month() == {
+        "2026-08": 591, "2026-09": 632}
+    assert len(client.queries) == 1
+    assert "COUNT(DISTINCT user_login)" in client.queries[0]
+    assert "FROM telemetry_by_user GROUP BY" in client.queries[0]

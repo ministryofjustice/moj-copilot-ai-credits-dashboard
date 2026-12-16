@@ -209,5 +209,16 @@ def test_org_reads_are_empty_without_the_telemetry_tables(tmp_path):
     write_user_partition(str(tmp_path), "2026-08-01", [("alice", 1.0)])
     source = LocalFsReportsSource(str(tmp_path))
     assert source.org_telemetry_months() == []
+    assert source.org_telemetry_seats_by_month() == {}
     assert source.org_telemetry_user_rows("2026-08-01", "2026-08-31") == []
     assert source.org_telemetry_activity_rows("2026-08-01", "2026-08-31") == []
+
+
+def test_org_seats_by_month_counts_each_person_once_a_month(tmp_path):
+    for day, logins in (("2026-07-30", ["alice"]),
+                        ("2026-08-01", ["alice", "bob"]),
+                        ("2026-08-02", ["bob", "carol"])):
+        write_telemetry_user_partition(
+            str(tmp_path), day, [_user_row(login) for login in logins])
+    assert LocalFsReportsSource(str(tmp_path)).org_telemetry_seats_by_month() == {
+        "2026-07": 1, "2026-08": 3}
