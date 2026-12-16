@@ -9,27 +9,27 @@ from app.main.services import weekly_per_user as wpu
 
 def test_resolve_seats_defaults_and_validates():
     assert ac.resolve_seats("10") == 10
-    assert ac.resolve_seats(None) == 480
-    assert ac.resolve_seats("abc") == 480
-    assert ac.resolve_seats("-5") == 480
-    assert ac.resolve_seats("0") == 480
+    assert ac.resolve_seats(None) == 786
+    assert ac.resolve_seats("abc") == 786
+    assert ac.resolve_seats("-5") == 786
+    assert ac.resolve_seats("0") == 786
 
 
 def test_resolve_seats_enforces_upper_bound():
     assert ac.resolve_seats("2000") == 2000
-    assert ac.resolve_seats("2001") == 480
-    assert ac.resolve_seats("999999999999999999") == 480
+    assert ac.resolve_seats("2001") == 786
+    assert ac.resolve_seats("999999999999999999") == 786
 
 
 def test_resolve_seats_accepts_only_plain_digit_strings():
-    assert ac.resolve_seats("1_000") == 480
-    assert ac.resolve_seats(" 12 ") == 480
-    assert ac.resolve_seats("+5") == 480
-    assert ac.resolve_seats("١٢") == 480  # non-ASCII digits int() would accept
-    assert ac.resolve_seats("12.0") == 480
-    assert ac.resolve_seats("<script>alert(1)</script>") == 480
-    assert ac.resolve_seats("1e3") == 480
-    assert ac.resolve_seats("0" * 5000) == 480  # absurdly long digit string
+    assert ac.resolve_seats("1_000") == 786
+    assert ac.resolve_seats(" 12 ") == 786
+    assert ac.resolve_seats("+5") == 786
+    assert ac.resolve_seats("١٢") == 786  # non-ASCII digits int() would accept
+    assert ac.resolve_seats("12.0") == 786
+    assert ac.resolve_seats("<script>alert(1)</script>") == 786
+    assert ac.resolve_seats("1e3") == 786
+    assert ac.resolve_seats("0" * 5000) == 786  # absurdly long digit string
 
 
 def test_pooled_view_no_data(fake_source):
@@ -82,7 +82,7 @@ def test_pooled_view_seats_override_invalid_falls_back(fake_source, week_records
         fake_source(week_records), period="weekly", key="2026-W23",
         plan=None, seats="not-a-number",
     )
-    assert v["seats"] == 480
+    assert v["seats"] == 786
 
 
 def _month_recs(month, days, user="u1", amount=100.0):
@@ -315,3 +315,49 @@ def test_pooled_view_routed_trend_heading_uses_model_latest_day(fake_source):
                        period="monthly", key="2026-06",
                        plan="$39 / month", seats="1")
     assert v["routed_trend"]["heading"] == "Jun 2026"
+
+
+def test_resolve_seats_uses_the_given_default():
+    assert ac.resolve_seats(None, 650) == 650
+    assert ac.resolve_seats("abc", 650) == 650
+    assert ac.resolve_seats("2001", 650) == 650
+    assert ac.resolve_seats("10", 650) == 10
+
+
+def test_pooled_view_defaults_to_the_highest_month_of_seats_seen(
+        fake_source, week_records):
+    source = fake_source(week_records, seats_by_month={
+        "2026-06": 591, "2026-07": 650, "2026-08": 632})
+    v = ac.pooled_view(source, period="monthly", key="2026-06", plan=None, seats=None)
+    assert v["seats"] == 650
+    assert v["seats_seen"] == {"count": 650, "month_label": "Jul 2026"}
+    assert v["metrics"]["pool"] == approx(650 * 3900)
+
+
+def test_pooled_view_typed_seats_take_priority_over_seats_seen(
+        fake_source, week_records):
+    source = fake_source(week_records, seats_by_month={"2026-07": 786})
+    v = ac.pooled_view(source, period="monthly", key=None, plan=None, seats="600")
+    assert v["seats"] == 600
+    assert v["seats_seen"]["count"] == 786
+
+
+def test_pooled_view_without_telemetry_keeps_the_fixed_default(
+        fake_source, week_records):
+    v = ac.pooled_view(fake_source(week_records), period="monthly", key=None,
+                       plan=None, seats=None)
+    assert v["seats"] == ac.DEFAULT_SEATS
+    assert v["seats_seen"] is None
+
+
+def test_seats_seen_leaves_out_the_unfinished_current_month(fake_source):
+    source = fake_source(seats_by_month={"2026-11": 786, "2026-12": 800})
+    assert ac._seats_seen(source, date(2026, 12, 31)) == {
+        "count": 786, "month_label": "Nov 2026"}
+    assert ac._seats_seen(source, date(2027, 1, 1)) == {
+        "count": 800, "month_label": "Dec 2026"}
+
+
+def test_seats_seen_is_none_when_only_the_current_month_has_data(fake_source):
+    source = fake_source(seats_by_month={"2026-12": 700})
+    assert ac._seats_seen(source, date(2026, 12, 16)) is None

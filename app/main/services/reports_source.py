@@ -25,6 +25,7 @@ person did rather than what it cost:
 * org_telemetry_months() / org_telemetry_user_rows(start_day, end_day) /
   org_telemetry_activity_rows(start_day, end_day) -> the same rows for
                   everyone, filtered by day range only (org admin page)
+* org_telemetry_seats_by_month() -> {month: distinct people with a row}
 
 They take a person and a day range because the activity dataset holds one row
 per person per day per language per feature; fetching it whole, as the two
@@ -202,6 +203,11 @@ class ReportsSource(ABC):
         """Sorted `YYYY-MM` months that have rows in the telemetry user table."""
         return []
 
+    def org_telemetry_seats_by_month(self) -> dict[str, int]:
+        """`{YYYY-MM: distinct logins}` for every month in the telemetry user
+        table: the telemetry page's "seats seen", without reading the rows."""
+        return {}
+
     def org_telemetry_user_rows(self, start_day: str,
                                 end_day: str) -> list[dict]:
         """One row per person per day, everyone, between `start_day` and
@@ -280,6 +286,16 @@ class LocalFsReportsSource(ReportsSource):
             return []
         days = self._dataset(TELEMETRY_USER_TABLE).to_table(columns=["day"])["day"]
         return sorted({_iso(day)[:7] for day in pc.unique(days).to_pylist()})
+
+    def org_telemetry_seats_by_month(self) -> dict[str, int]:
+        if not self._has_table(TELEMETRY_USER_TABLE):
+            return {}
+        data = self._dataset(TELEMETRY_USER_TABLE).to_table(
+            columns=["user_login", "day"]).to_pydict()
+        logins: dict[str, set] = {}
+        for day, login in zip(data["day"], data["user_login"]):
+            logins.setdefault(_iso(day)[:7], set()).add(login)
+        return {month: len(people) for month, people in logins.items()}
 
     def org_telemetry_user_rows(self, start_day: str,
                                 end_day: str) -> list[dict]:

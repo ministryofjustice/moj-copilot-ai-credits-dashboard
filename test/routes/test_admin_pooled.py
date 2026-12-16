@@ -96,7 +96,7 @@ def test_admin_pooled_seats_input_is_sanitised(monkeypatch, fake_source, week_re
     body = resp.get_data(as_text=True)
     assert resp.status_code == 200
     assert probe not in body  # raw value must never be reflected
-    assert 'name="seats"' in body and 'value="480"' in body  # fell back to default
+    assert 'name="seats"' in body and 'value="786"' in body  # fell back to default
 
     # client-side hints on the seats input (server check stays authoritative)
     seats_input = re.search(r'<input[^>]*id="seats"[^>]*>', body).group(0)

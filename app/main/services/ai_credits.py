@@ -54,7 +54,9 @@ DEFAULT_PLAN = "$200 / month"
 # is $39 and does not vary — so it offers that one value only.
 POOL_PLAN_TIERS_USD_PER_MONTH = {"$39 / month": 39.0}
 POOL_DEFAULT_PLAN = "$39 / month"
-DEFAULT_SEATS = 480
+# Seats seen in production in November 2026. Used only when the telemetry has no
+# complete month to count seats from (see _seats_seen).
+DEFAULT_SEATS = 786
 MAX_SEATS = 2000
 # The dataset has no scope column; the enterprise it covers is fixed.
 ENTERPRISE = "ministryofjustice"
@@ -66,18 +68,33 @@ def _user_records(source: ReportsSource) -> list[dict]:
             for r in source.user_rows()]
 
 
-def resolve_seats(raw) -> int:
-    """Allowlist a seat-count query value to 1..MAX_SEATS, else DEFAULT_SEATS.
+def _seats_seen(source: ReportsSource, today: date | None = None) -> dict | None:
+    """The highest monthly count of people in the telemetry, and its month.
+
+    The current calendar month is left out because it is not finished. None when
+    no earlier month has telemetry. The latest month wins a tie."""
+    this_month = f"{today or date.today():%Y-%m}"
+    by_month = {month: count for month, count
+                in source.org_telemetry_seats_by_month().items()
+                if month < this_month}
+    if not by_month:
+        return None
+    month = max(by_month, key=lambda m: (by_month[m], m))
+    return {"count": by_month[month], "month_label": wpu.format_month_label(month)}
+
+
+def resolve_seats(raw, default: int = DEFAULT_SEATS) -> int:
+    """Allowlist a seat-count query value to 1..MAX_SEATS, else `default`.
 
     Stricter than int(): only plain ASCII digit strings are accepted, so
     values like "1_000", " 12 " or non-ASCII digits fall back to the default.
     """
     if not isinstance(raw, str) or not raw.isascii() or not raw.isdigit():
-        return DEFAULT_SEATS
+        return default
     if len(raw) > len(str(MAX_SEATS)):
-        return DEFAULT_SEATS
+        return default
     seats = int(raw)
-    return seats if 1 <= seats <= MAX_SEATS else DEFAULT_SEATS
+    return seats if 1 <= seats <= MAX_SEATS else default
 
 
 def plan_labels(tiers: dict | None = None) -> list[str]:
@@ -554,7 +571,8 @@ def pooled_view(source: ReportsSource, period: str | None, key: str | None,  # p
     period = "weekly" if period == "weekly" else "monthly"
     tiers, tier_default = POOL_PLAN_TIERS_USD_PER_MONTH, POOL_DEFAULT_PLAN
     plan = resolve_plan(plan, tiers, tier_default)
-    seats = resolve_seats(seats)
+    seats_seen = _seats_seen(source)
+    seats = resolve_seats(seats, seats_seen["count"] if seats_seen else DEFAULT_SEATS)
     records = _user_records(source)
     mrows = source.model_rows()
     model_latest_day = max((r["day"] for r in mrows), default=None)
@@ -562,7 +580,7 @@ def pooled_view(source: ReportsSource, period: str | None, key: str | None,  # p
 
     base = {
         "period": period, "plans": plan_labels(tiers), "plan": plan,
-        "seats": seats, "periods": keys,
+        "seats": seats, "seats_seen": seats_seen, "periods": keys,
     }
     if not keys:
         return {**base, "has_data": False, "key": None}

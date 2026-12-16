@@ -47,6 +47,13 @@
   {{ v.active_users }} active user(s)
 </p>
 
+{% if v.seats_seen %}
+<p class="govuk-body-s">
+  The default number of licensed seats is {{ "{:,}".format(v.seats_seen.count) }}. This is the highest number of
+  people seen in the telemetry in any one complete month ({{ v.seats_seen.month_label }}).
+</p>
+{% endif %}
+
 {% if v.metrics.overage > 0 %}
   {{ govukInsetText({"text": "Over the pool by " ~ "%.0f"|format(v.metrics.overage) ~ " credits — billed on top of the included pool."}) }}
 {% else %}
