@@ -12,7 +12,7 @@ terraform {
       version = "1.52.0"
     }
   }
-  required_version = "~> 1.15.8"
+  required_version = "= 1.15.8"
 }
 
 provider "auth0" {
